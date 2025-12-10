@@ -3,11 +3,13 @@ import numpy as np
 from typing import List, Dict, Any
 import ta
 from bitget_client import BitgetClient
+from advanced_indicators import AdvancedTechnicalIndicators, EnhancedMarketDataHandler
 
-class MarketDataHandler:
-    """Handle market data fetching and processing"""
+class MarketDataHandler(EnhancedMarketDataHandler):
+    """Handle market data fetching and processing with advanced indicators"""
     
     def __init__(self, client: BitgetClient):
+        super().__init__(client)
         self.client = client
         
     def get_current_price(self, symbol: str) -> float:
@@ -79,30 +81,12 @@ class MarketDataHandler:
         return mas
     
     def add_technical_indicators(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Add all technical indicators to DataFrame"""
-        df_copy = df.copy()
-        
-        # RSI
-        df_copy['rsi'] = self.calculate_rsi(df_copy)
-        
-        # MACD
-        macd_data = self.calculate_macd(df_copy)
-        df_copy['macd'] = macd_data['macd']
-        df_copy['macd_signal'] = macd_data['macd_signal']
-        df_copy['macd_histogram'] = macd_data['macd_histogram']
-        
-        # Bollinger Bands
-        bb_data = self.calculate_bollinger_bands(df_copy)
-        df_copy['bb_upper'] = bb_data['upper']
-        df_copy['bb_middle'] = bb_data['middle']
-        df_copy['bb_lower'] = bb_data['lower']
-        
-        # Moving Averages
-        ma_data = self.calculate_moving_averages(df_copy)
-        for key, value in ma_data.items():
-            df_copy[key] = value
-        
-        return df_copy
+        """Add all technical indicators to DataFrame using enhanced indicators"""
+        return self.add_advanced_indicators(df)
+    
+    def get_comprehensive_signals(self, symbol: str, df: pd.DataFrame) -> Dict[str, Any]:
+        """Get comprehensive trading signals using all advanced indicators"""
+        return self.get_advanced_signals(symbol, df)
     
     def get_orderbook_analysis(self, symbol: str) -> Dict[str, Any]:
         """Analyze orderbook for market depth"""

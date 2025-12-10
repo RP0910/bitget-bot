@@ -43,24 +43,40 @@ def validate_environment():
 def main():
     """Main function"""
     parser = argparse.ArgumentParser(description='Bitget Trading Bot')
+    
+    # Trading strategy options (including new advanced strategies)
     parser.add_argument('--strategy', 
-                       choices=['rsi', 'macd', 'combined'], 
-                       default='combined',
-                       help='Trading strategy to use (default: combined)')
+                       choices=['rsi', 'macd', 'combined', 'advanced_combined', 
+                               'bollinger', 'mean_reversion', 'grid', 'momentum'], 
+                       default='advanced_combined',
+                       help='Trading strategy to use (default: advanced_combined)')
+    
+    # Trading symbols
     parser.add_argument('--symbols', 
                        nargs='+', 
                        default=['ETHUSDT'],
                        help='Trading pairs to monitor (default: ETHUSDT)')
+    
+    # Check interval
     parser.add_argument('--interval', 
                        type=int, 
                        default=60,
                        help='Check interval in seconds (default: 60)')
+    
+    # Connection and mode options
     parser.add_argument('--test-connection', 
                        action='store_true',
                        help='Test API connection and exit')
     parser.add_argument('--dry-run', 
                        action='store_true',
                        help='Run in simulation mode (no actual trades)')
+    parser.add_argument('--websocket', 
+                       action='store_true',
+                       help='Enable WebSocket for real-time data (experimental)')
+    parser.add_argument('--advanced-mode', 
+                       action='store_true',
+                       default=True,
+                       help='Enable advanced features (default: enabled)')
     
     args = parser.parse_args()
     
@@ -74,6 +90,9 @@ def main():
         # Initialize bot
         print(Fore.BLUE + f"🔧 Initializing bot with {args.strategy} strategy..." + Style.RESET_ALL)
         bot = TradingBot(strategy_name=args.strategy)
+        
+        # Enable/disable advanced features
+        bot.advanced_mode = args.advanced_mode
         
         # Test connection if requested
         if args.test_connection:
@@ -92,6 +111,18 @@ def main():
                         try:
                             price = bot.market_data_handler.get_current_price(symbol)
                             print(Fore.WHITE + f"📊 {symbol} current price: ${price:.4f}" + Style.RESET_ALL)
+                            
+                            # Test advanced analysis if enabled
+                            if args.advanced_mode:
+                                try:
+                                    analysis = bot.analyze_with_advanced_indicators(symbol)
+                                    if 'error' not in analysis:
+                                        indicators = analysis['technical_indicators']
+                                        print(Fore.WHITE + f"📈 Advanced Analysis - RSI: {indicators['rsi']:.1f}, "
+                                                         f"MACD: {indicators['macd']:.4f}, "
+                                                         f"Vol: {analysis['market_conditions']['volatility']:.2%}" + Style.RESET_ALL)
+                                except Exception as e:
+                                    print(Fore.YELLOW + f"⚠️ Advanced analysis unavailable: {e}" + Style.RESET_ALL)
                         except Exception as e:
                             print(Fore.RED + f"❌ Error getting price for {symbol}: {e}" + Style.RESET_ALL)
                 else:
@@ -114,10 +145,20 @@ def main():
         print(f"   Max position size: {Config.MAX_POSITION_SIZE}")
         print(f"   Stop loss: {Config.STOP_LOSS_PERCENTAGE}%")
         print(f"   Take profit: {Config.TAKE_PROFIT_PERCENTAGE}%")
+        print(f"   Advanced mode: {'✅ Enabled' if args.advanced_mode else '❌ Disabled'}")
+        if args.websocket:
+            print(f"   WebSocket mode: ✅ Enabled (experimental)")
         
         # Start bot
         print(Fore.GREEN + "\n🚀 Starting trading bot... Press Ctrl+C to stop" + Style.RESET_ALL)
-        bot.run(symbols=args.symbols, check_interval=args.interval)
+        
+        # Choose execution mode
+        if args.websocket and args.advanced_mode:
+            print(Fore.YELLOW + "🔌 Starting in WebSocket real-time mode..." + Style.RESET_ALL)
+            bot.run_async_websocket_mode(symbols=args.symbols, check_interval=args.interval)
+        else:
+            # Standard mode
+            bot.run(symbols=args.symbols, check_interval=args.interval)
         
     except KeyboardInterrupt:
         print(Fore.YELLOW + "\n👋 Bot stopped by user" + Style.RESET_ALL)
